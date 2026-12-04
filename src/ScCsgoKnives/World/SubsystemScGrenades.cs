@@ -24,7 +24,7 @@ public sealed class SubsystemScGrenades : SubsystemBlockBehavior, IUpdateable, I
         public ScAttackFacts Facts { get; init; }
         // (The area's own rule - Friendly - already ran; a world's mode decides first, also for a thrower who has left.)
         public override bool DisableFriendlyFire() => ScModes.MayHurt(Attacker,Target,Facts?.AttackerPlayer??-1) switch { true=>false, false=>true, _=>Attacker!=Target && (ScFactions.Spares(Attacker,Target) || base.DisableFriendlyFire()) };
-        public override float CalculateInjuryAmount() => ScModes.OwnsInjuries(Target) ? AttackPower : ScUnbreakableArmor.Apply(this, base.CalculateInjuryAmount(), base.CalculateInjuryAmount);
+        public override float CalculateInjuryAmount() => ScModes.OwnsInjuries(Target) ? AttackPower : ScUnbreakableArmor.Apply(this, ScExplosionArmorWear.Halved(this, base.CalculateInjuryAmount), base.CalculateInjuryAmount);
     }
     sealed class Preparation {
         public ScThrowTransaction Transaction;
@@ -493,6 +493,8 @@ public sealed class SubsystemScGrenades : SubsystemBlockBehavior, IUpdateable, I
     }
     void Damage(ScGrenadeState s,ComponentBody body,float power,bool fire=false) {
         if (power<=0 || !Friendly(s,body)) return;
+        // 2026-12-05: an enemy T's grenade (and its fire) against a player is scaled like the squads' gunfire.
+        if (s.Owner==ScFactions.EnemySource && body.Entity.FindComponent<ComponentPlayer>() is not null) power*=ScFactions.EnemyToPlayerScale;
         var owner=m_players.ComponentPlayers.FirstOrDefault(p=>p.PlayerData.PlayerIndex==s.Owner);
         Vector3 direction=Eye(body)-s.Position; direction=direction.LengthSquared()>.0001f?Vector3.Normalize(direction):Vector3.UnitY;
         var attack=new AreaAttack(body,owner?.Entity,Eye(body),direction,power) {

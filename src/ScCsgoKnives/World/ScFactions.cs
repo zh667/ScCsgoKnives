@@ -7,6 +7,10 @@ namespace Game;
 public static class ScFactions {
     public enum Side { Neutral, Player, Ally, Enemy }
     public const int EnemySource = -2;
+    /// <summary>2026-12-05 (players: the field squads are too strong, a careless late-game player dies at once; the user:
+    /// "野外小队整体-30%"): everything an enemy T does to a player - gunfire, grenades and their fire, the enemy C4 - is
+    /// scaled by this. Companions, hostages, creatures and the players' own weapons are untouched.</summary>
+    public const float EnemyToPlayerScale = .7f;
     /// <summary>Keyed so a package re-registering on load replaces its resolver. Return null for foreign entities.</summary>
     public static readonly Dictionary<string, Func<Entity, Side?>> Resolvers = new(StringComparer.Ordinal);
     public static Side Of(Entity entity) {

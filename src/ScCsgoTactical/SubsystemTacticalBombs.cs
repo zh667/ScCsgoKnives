@@ -13,7 +13,7 @@ public sealed class SubsystemTacticalBombs : Subsystem,IUpdateable,IDrawable {
     public sealed class BlastAttack(ComponentBody body,Vector3 point,Vector3 direction,float damage)
         : ProjectileAttackment(body,null,point,direction,damage,null) {
         // Unbreakable clothing keeps a floor of the unclothed injury (feedback-1120-160 #2).
-        public override float CalculateInjuryAmount() => ScUnbreakableArmor.Apply(this, base.CalculateInjuryAmount(), base.CalculateInjuryAmount);
+        public override float CalculateInjuryAmount() => ScUnbreakableArmor.Apply(this, ScExplosionArmorWear.Halved(this, base.CalculateInjuryAmount), base.CalculateInjuryAmount);
     }
     public sealed class Bomb {
         public ScC4Charge Charge=new(){Fuse=40,Remaining=40,Owner=-2,Power=250,Radius=12};
@@ -344,6 +344,8 @@ public sealed class SubsystemTacticalBombs : Subsystem,IUpdateable,IDrawable {
         if(blasts.Count>=8)blasts.RemoveAt(0);blasts.Add(new(c.Position,c.Radius,time.GameTime));
         foreach(var body in bodies.Bodies.ToArray()){
             var point=body.BoundingBox.Center();var delta=point-c.Position;float damage=ScC4Charge.DamageAt(delta.Length(),c.Power,c.Radius);if(damage<=0)continue;
+            // 2026-12-05: an enemy bomb against a player is scaled like the squads' gunfire.
+            if(body.Entity.FindComponent<ComponentPlayer>()!=null)damage*=ScFactions.EnemyToPlayerScale;
             if(terrain.Raycast(c.Position+Vector3.UnitY*.15f,point,false,true,(v,d)=>ScGunRange.TerrainStopsBullet(v)).HasValue)continue;
             ScDamageIndicator.AttackBody(new BlastAttack(body,point,delta.LengthSquared()>.001f?Vector3.Normalize(delta):Vector3.UnitY,damage){AttackSoundVolume=0,ImpulseFactor=0});
         }
