@@ -55,7 +55,7 @@ def shots(owner_id, power, n=20):
 
 BUDGET = ('var t = System.AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("Game.ComponentTacticalEnemy")).FirstOrDefault(x => x != null); if (t == null) return "no tactical"; '
           'var m = t.GetMethod("PlayerBudget", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static); var spec = Game.GunSpec.All.First(g => g.Name == "{gun}"); '
-          'return System.FormattableString.Invariant($"{(float)m.Invoke(null, new object[] {{ spec, 15f }}):0.####}");')
+          'return ((float)m.Invoke(null, new object[] { spec, 15f })).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);')
 
 
 def until_broken(owner_id, power, cap=4000):
