@@ -194,9 +194,14 @@ public static class ScFeedback1124SelfTest {
         // than its own is not drawn; the registry resolves its rewards again once the blocks were rebuilt (a new case block object,
         // as entering a world does).
         Test("cases/stale-value-not-drawn", () => {
-            int coal = BlocksManager.GetBlockIndex("CoalChunkBlock", true), granite = BlocksManager.GetBlockIndex("GraniteBlock", true);
-            RewardDefinition Coal(int value) => new() { Rarity = CaseRarity.Common, Block = "CoalChunkBlock", Value = value, Count = 1, Weight = 1 };
-            var good = Coal(Terrain.MakeBlockValue(coal)); var stale = Coal(Terrain.MakeBlockValue(granite)); var air = Coal(0);
+            // Two different vanilla blocks this suite has loaded (the Lite suite registers no block names).
+            int[] vanilla = Enumerable.Range(1, BlocksManager.Blocks.Length - 1).Where(i => BlocksManager.Blocks[i] is { } b && b is not AirBlock
+                && b.BlockIndex == i && b.GetType().Assembly == typeof(BlocksManager).Assembly).ToArray();
+            int own = vanilla.FirstOrDefault(), other = vanilla.FirstOrDefault(i => BlocksManager.Blocks[i].GetType() != BlocksManager.Blocks[own].GetType());
+            if (own == 0 || other == 0) { detail = "no two vanilla blocks loaded in this suite"; return true; }
+            string name = BlocksManager.Blocks[own].GetType().Name;
+            RewardDefinition Own(int value) => new() { Rarity = CaseRarity.Common, Block = name, Value = value, Count = 1, Weight = 1 };
+            var good = Own(Terrain.MakeBlockValue(own)); var stale = Own(Terrain.MakeBlockValue(other)); var air = Own(0);
             var d = new CaseDefinition { Id = "t", Rewards = [good, stale, air] };
             var random = new System.Random(1204); var drawn = new HashSet<int>();
             for (int i = 0; i < 300; i++) foreach (var r in CaseRoller.RollFor(d, CaseRegistry.Resolves, random).Reel) drawn.Add(r.Value);
