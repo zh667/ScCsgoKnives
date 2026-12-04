@@ -41,7 +41,16 @@ public sealed class SubsystemScCaseBlockBehavior : SubsystemBlockBehavior {
         // 1.6.0 (user decision 2026-11-25): no key; using the case opens it.
         // Decide the reward before opening the UI. The animation can only display this result.
         // 1.6.0 (D17): guns only up to what the opener's level can craft.
-        CaseRoll roll = CaseRoller.RollFor(definition, CsCaseRewards.EligibleFor((int)MathF.Floor(player.PlayerData.Level)),
+        // 2026-12-04 (player report: other mods' items and unknown blocks): and only rewards whose value names their own vanilla or
+        // CS block in this world (CaseRegistry.Resolves). A case with nothing left to draw is not used up.
+        Func<RewardDefinition, bool> byLevel = CsCaseRewards.EligibleFor((int)MathF.Floor(player.PlayerData.Level));
+        Func<RewardDefinition, bool> eligible = reward => byLevel(reward) && CaseRegistry.Resolves(reward);
+        if (CaseRoller.EffectiveWeights(definition, eligible).Count == 0) {
+            Log.Warning($"[ScCsgoBox] case '{definition.Id}': no reward resolves in this world.");
+            player.ComponentGui.DisplaySmallMessage(LanguageControl.Get("ScCsgoBox", "Message", "InvalidCase"), Color.White, true, true);
+            return true;
+        }
+        CaseRoll roll = CaseRoller.RollFor(definition, eligible,
             new System.Random(System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue)));
         CaseOpeningDialog dialog = new(definition, roll, reward => {
             try {

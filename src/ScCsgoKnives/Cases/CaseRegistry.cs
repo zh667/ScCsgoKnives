@@ -8,17 +8,40 @@ namespace Game;
 public static class CaseRegistry {
     static readonly Dictionary<int, CaseDefinition> s_byData = [];
     static bool s_loaded;
+    static readonly object s_lock = new();
+    /// <summary>The case block object the rewards were last resolved against (see <see cref="EnsureLoaded"/>).</summary>
+    static Block s_resolvedAgainst;
+    /// <summary>How many times the rewards were resolved (the self-test watches it).</summary>
+    internal static int ReloadCount;
 
     public static IReadOnlyCollection<CaseDefinition> All {
         get { EnsureLoaded(); return s_byData.Values; }
     }
 
+    /// <summary>1.6.0 (2026-12-04, player report: the case gave other mods' items and unknown blocks): entering a world
+    /// rebuilds every block object and gives the mod blocks that world's saved numbers (SubsystemBlocksManager.Initialize →
+    /// BlocksManager.InitializeBlocks), so reward values resolved at the main menu, or in another world, point at whatever holds
+    /// those numbers here. The rewards are resolved again whenever the case block object is not the one they were resolved
+    /// against (and on every world load, ScCsgoKnivesModLoader.OnProjectLoaded).</summary>
     public static void EnsureLoaded() {
-        if (!s_loaded) Reload();
+        lock (s_lock) if (!s_loaded || !ResolvedForCurrentBlocks()) Reload();
     }
 
     public static void Reload() {
+        lock (s_lock) ReloadCore();
+    }
+
+    static Block CaseBlockInstance() {
+        int index = BlocksManager.GetBlockIndex<ScCaseBlock>(false);
+        return index > 0 && index < BlocksManager.Blocks.Length ? BlocksManager.Blocks[index] : null;
+    }
+
+    static bool ResolvedForCurrentBlocks() => ReferenceEquals(CaseBlockInstance(), s_resolvedAgainst);
+
+    static void ReloadCore() {
         s_loaded = true;
+        s_resolvedAgainst = CaseBlockInstance();
+        ReloadCount++;
         s_byData.Clear();
         JsonSerializerOptions options = new() {
             PropertyNameCaseInsensitive = true,
@@ -103,6 +126,15 @@ public static class CaseRegistry {
     public static bool Allowed(Block block) {
         string assembly = block?.GetType().Assembly.GetName().Name ?? "";
         return block is not null && (block.GetType().Assembly == typeof(BlocksManager).Assembly || assembly.StartsWith("ScCsgo", StringComparison.Ordinal));
+    }
+
+    /// <summary>Whether a reward's value names, in the blocks loaded now, the block it was made from, and that block is vanilla or
+    /// CS. Checked when a case is opened, so a stale or foreign value is neither drawn nor shown on the reel (2026-12-04).</summary>
+    public static bool Resolves(RewardDefinition reward) {
+        if (reward is null) return false;
+        int contents = Terrain.ExtractContents(reward.GetItemValue());
+        Block block = contents > 0 && contents < BlocksManager.Blocks.Length ? BlocksManager.Blocks[contents] : null;
+        return block is not null && block.GetType().Name == reward.Block && Allowed(block);
     }
 
     static int LoadIntegrations(JsonSerializerOptions options) {
