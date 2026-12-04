@@ -69,10 +69,12 @@ OFFICIAL_RELEASES = [
 # the 1.6.0 family (release-20261120, stage r160d: docs/tasks/feedback-1120-160.md; output/release-1.6.0/manifest.json),
 # moved to output/history-1.6.0-internal-20261120/ on 2026-11-27; now the 1.6.0 family of 2026-11-27 (stage r170t, commit
 # fcc2cfa, main d37a4ac: docs/tasks/feedback-1124-170.md; output/candidate-1.6.0-20261124-feedback1124/manifest.json).
+# 2026-12-05: the 1.6.0 of 2026-11-27 (r170t) moved to output/history-1.6.0/r170t-20261127/ (still the compat gate's 1.6.0
+# release); now the 1.6.0 of 2026-12-05 (stage r1205b, branch fix/feedback-1204-160: docs/tasks/feedback-1204-160.md).
 base.BASELINES = {
-    "全量": "b44da41f36b6829cd433eb5cf24b0fe0ae5b544657d239a0e5c4dd4668ea6d00",
-    "轻量": "4fd79f65c06107bc101e664f81cfe130faf0719fe136e0c5d56f52042cb1e911",
-    "探员": "bbb88a4f97add6a39fe6ceb9cd4c81800eaa9f6fe5729848e1a41f5979a4a121",
+    "全量": "8f78aefc4974bb35d5425fb4e359ac5c2d6fcc8fd6c6936e72a462f8a9d8888f",
+    "轻量": "7f70316eaec4df8c20100076500c3b52446b7a888a9a6b532dcb16acc668fdd7",
+    "探员": "317a5b91a1e9c950f5eaacb5fa2ac9dc52ca4a1ad0bd0cca51cac1c80dfcec71",
 }
 # The S0 regression reads the real Slower Creature Spawns package, read-only. The user removed it from the installed
 # Mods folder; an identical copy (same SHA-256 as the one diagnosed) stays in the download folder.
