@@ -190,6 +190,41 @@ public static class ScFeedback1124SelfTest {
             detail = $"factory guns {guns}, painted+counter {templates}";
             return Math.Abs(guns - 6) < 1e-9 && Math.Abs(templates - 9) < 1e-9;
         });
+        // 2026-12-04 (player report: other mods' items and unknown blocks from the case). A reward whose value names another block
+        // than its own is not drawn; the registry resolves its rewards again once the blocks were rebuilt (a new case block object,
+        // as entering a world does).
+        Test("cases/stale-value-not-drawn", () => {
+            int coal = BlocksManager.GetBlockIndex("CoalChunkBlock", true), granite = BlocksManager.GetBlockIndex("GraniteBlock", true);
+            RewardDefinition Coal(int value) => new() { Rarity = CaseRarity.Common, Block = "CoalChunkBlock", Value = value, Count = 1, Weight = 1 };
+            var good = Coal(Terrain.MakeBlockValue(coal)); var stale = Coal(Terrain.MakeBlockValue(granite)); var air = Coal(0);
+            var d = new CaseDefinition { Id = "t", Rewards = [good, stale, air] };
+            var random = new System.Random(1204); var drawn = new HashSet<int>();
+            for (int i = 0; i < 300; i++) foreach (var r in CaseRoller.RollFor(d, CaseRegistry.Resolves, random).Reel) drawn.Add(r.Value);
+            detail = $"drawn values {string.Join(",", drawn)}";
+            return CaseRegistry.Resolves(good) && !CaseRegistry.Resolves(stale) && !CaseRegistry.Resolves(air) && drawn.SetEquals(new[] { good.Value });
+        });
+        Test("cases/resolved-again-after-blocks-rebuilt", () => {
+            int caseIndex = BlocksManager.GetBlockIndex<ScCaseBlock>(false);
+            if (caseIndex <= 0) { detail = "no case block registered in this suite"; return true; }
+            CaseRegistry.EnsureLoaded(); int before = CaseRegistry.ReloadCount; CaseRegistry.EnsureLoaded();
+            bool steady = CaseRegistry.ReloadCount == before;
+            Block original = BlocksManager.Blocks[caseIndex];
+            try { BlocksManager.Blocks[caseIndex] = BlocksManager.Blocks[BlocksManager.GetBlockIndex("CoalChunkBlock", true)]; CaseRegistry.EnsureLoaded(); }
+            finally { BlocksManager.Blocks[caseIndex] = original; }
+            bool rebuilt = CaseRegistry.ReloadCount == before + 1;
+            CaseRegistry.EnsureLoaded();
+            detail = $"reloads {before} -> steady {steady}, after rebuild {rebuilt}, back {CaseRegistry.ReloadCount - before}";
+            return steady && rebuilt && CaseRegistry.ReloadCount == before + 2;
+        });
+        // 2026-12-04 (player suggestion): the workbench lists the guns by crafting level; one level keeps the catalogue order.
+        Test("workbench/guns-by-crafting-level", () => {
+            var menu = SubsystemScWeaponWorkbench.MainMenuItems().OfType<ScWeaponCrafting.Entry>().ToArray();
+            var guns = menu.Where(e => !e.Knife).ToArray();
+            bool sorted = guns.Zip(guns.Skip(1)).All(p => p.First.Level < p.Second.Level || p.First.Level == p.Second.Level && p.First.Variant < p.Second.Variant);
+            bool knivesAsBefore = menu.TakeWhile(e => e.Knife).SequenceEqual(ScWeaponCrafting.All.Where(e => e.Knife));
+            detail = string.Join(" ", guns.Select(e => e.Name + ":" + e.Level));
+            return sorted && knivesAsBefore && menu.Length == ScWeaponCrafting.All.Length && guns.Length > 0;
+        });
         Test("cases/drop-rates", () => {
             var survivor = new CaseDefinition { CreatureDropChance = .03 };
             return CaseAcquisition.DropChance(true, survivor) == .15 && CaseAcquisition.DropChance(false, survivor) == .03;
