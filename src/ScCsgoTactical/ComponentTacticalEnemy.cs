@@ -368,10 +368,11 @@ public sealed class ComponentTacticalEnemy : ComponentBehavior,IUpdateable,INois
             ScProjectileDefense.Apply(target,attack);ScDamageIndicator.AttackBody(attack);
         }
     }
+    // 2026-12-05: the whole budget against players is scaled by ScFactions.EnemyToPlayerScale (the table keeps its values).
     static float PlayerBudget(GunSpec spec,float survival){
-        if(TacticalHostileBalance.PlayerShot(spec.Name) is float table)return table;
+        if(TacticalHostileBalance.PlayerShot(spec.Name) is float table)return table*ScFactions.EnemyToPlayerScale;
         KnifeDiagnostics.WarnOnce("hostile-player-budget-"+spec.Name,$"hostile gun {spec.Name} is not in the player table; survival budget {survival} kept");
-        return survival;
+        return survival*ScFactions.EnemyToPlayerScale;
     }
     /// <summary>Where an enemy's grenade leaves: at shoulder height in front of and to the right of the body, outside its
     /// own collision box (the old start, 1.5 m above the feet, was inside it).</summary>

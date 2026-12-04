@@ -15,6 +15,9 @@ public static class ScWeaponCrafting {
         }
     }
     public static readonly Entry[] All = Build();
+    /// <summary>The workbench's order (player suggestion 2026-12-04): the knives as before, then the guns by crafting level; guns
+    /// of one level keep the catalogue order.</summary>
+    public static readonly Entry[] WorkbenchOrder = [.. All.Where(e => e.Knife), .. All.Where(e => !e.Knife).OrderBy(e => e.Level)];
     public static Entry Find(int value) {
         int contents = Terrain.ExtractContents(value);
         bool knife = contents == BlocksManager.GetBlockIndex<ScKnifeBlock>(true);

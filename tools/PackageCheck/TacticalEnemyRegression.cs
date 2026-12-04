@@ -1051,7 +1051,7 @@ static class TacticalEnemyRegression {
                     f.Bodies.AddBody(target);f.Bodies.AddBody(e.Creature.ComponentBody);e.Enemy.Alert(target);
                     dynamic spec=specs.GetValue(Index(gun));int pellets=Math.Max(1,(int)spec.Pellets);
                     dynamic stats=C("EffectiveGunStats").GetMethod("ResolveLevel").Invoke(null,[(object)spec,(int)e.Enemy.State.DisplayValue,false,0]);
-                    float budget=player?(float)(float?)table.Invoke(null,[gun]):(float)stats.Power,falloff=(float)stats.NpcFalloff(spec,6f-.325f); // enemy T keep the earlier curve (feedback-1124-170 Q2)
+                    float budget=player?(float)(float?)table.Invoke(null,[gun])*(float)C("ScFactions").GetField("EnemyToPlayerScale").GetValue(null):(float)stats.Power,falloff=(float)stats.NpcFalloff(spec,6f-.325f); // enemy T keep the earlier curve (feedback-1124-170 Q2)
                     float share=budget/pellets/100;var losses=new List<float>();
                     for(int i=0;i<60;i++){health.Health=1;shoot.Invoke((object)e.Enemy,null);float loss=1-health.Health;if(loss>1e-6f)losses.Add(loss);}
                     Check(losses.Count>0,$"{gun} {(player?"player":"creature")}: no shot of 60 landed");
@@ -1097,7 +1097,7 @@ static class TacticalEnemyRegression {
                 var a=(Attackment)Activator.CreateInstance(gunAttack,[target,shooter,new Vector3(0,61.5f,.3f),-Vector3.UnitZ,(float)(dynamic)C("ScShotHits").GetProperty("Total").GetValue(hits)]);gunAttack.GetProperty("Hits").SetValue(a,hits);return a;}
             TestD("armor-values-configurations-costs-and-encoding",()=>{
                 var rules=C("ScArmorRules");float Absorb(float p,int k,float left)=>(float)rules.GetMethod("Absorb").Invoke(null,[p,k,left]);
-                Check(Absorb(10,0,150)==5&&Absorb(10,1,100)==6&&Absorb(10,1,3)==3&&Absorb(10,0,0)==0,"absorption: body 50%, head 60%, never above what is left");
+                Check(Math.Abs(Absorb(10,0,150)-6.5f)<1e-4f&&Math.Abs(Absorb(10,1,100)-7.5f)<1e-4f&&Absorb(10,1,3)==3&&Absorb(10,0,0)==0,"absorption: body 65%, head 75% (2026-12-05), never above what is left");
                 int Kind(string part)=>(int)rules.GetMethod("KindFor").Invoke(null,[Enum.Parse(C("ScHitPart"),part)]);
                 Check(Kind("Head")==1&&Kind("Body")==0&&Kind("Arm")==0&&Kind("Leg")==-1,"coverage: head protection the head, body protection torso and arms, legs none");
                 object none=ArmorState(0),half=ArmorState(1),full=ArmorState(2);
@@ -1169,11 +1169,11 @@ static class TacticalEnemyRegression {
                 void Deliver(Attackment a)=>C("ScDamageIndicator").GetMethod("AttackBody").Invoke(null,[a]);
                 // Planned when the injury is computed, committed only when the engine applies it (current-direction-20260929 §3).
                 var mixed=GunShot(e.Creature.ComponentBody,shooter,ShotOf(("Head",10),("Body",10),("Leg",10)));float injury=mixed.CalculateInjuryAmount(),again=mixed.CalculateInjuryAmount();
-                Check(Math.Abs(injury-.19f)<1e-4f&&again==injury&&Enc(store.Get(key))=="1|1,150,150|1,100,100",$"a query must plan (0.19) but not wear: {injury}/{again}, values {Enc(store.Get(key))}");
-                Deliver(mixed);Check(Math.Abs(health.Health-.81f)<1e-4f&&Enc(store.Get(key))=="1|1,145,150|1,94,100",$"the applied injury must commit head -6, body -5 once: health {health.Health}, values {Enc(store.Get(key))}");
-                float third=mixed.CalculateInjuryAmount();Check(third==injury&&Enc(store.Get(key))=="1|1,145,150|1,94,100","a query after the commit wore again");
-                dynamic absorbed=mixed.GetType().GetProperty("Absorbed").GetValue(mixed);Check((float)absorbed.Helmet==6&&(float)absorbed.Vest==5,"absorption not recorded on the attack");
-                parts.Add($"full armour mixed shot: planned {injury:0.###}, committed once on the applied injury (head 100->94, body 150->145)");
+                Check(Math.Abs(injury-.16f)<1e-4f&&again==injury&&Enc(store.Get(key))=="1|1,150,150|1,100,100",$"a query must plan (0.16) but not wear: {injury}/{again}, values {Enc(store.Get(key))}");
+                Deliver(mixed);Check(Math.Abs(health.Health-.84f)<1e-4f&&Enc(store.Get(key))=="1|1,144,150,500|1,93,100,500",$"the applied injury must commit head -7.5, body -6.5 once: health {health.Health}, values {Enc(store.Get(key))}");
+                float third=mixed.CalculateInjuryAmount();Check(third==injury&&Enc(store.Get(key))=="1|1,144,150,500|1,93,100,500","a query after the commit wore again");
+                dynamic absorbed=mixed.GetType().GetProperty("Absorbed").GetValue(mixed);Check(Math.Abs((float)absorbed.Helmet-7.5f)<1e-4f&&Math.Abs((float)absorbed.Vest-6.5f)<1e-4f,"absorption not recorded on the attack");
+                parts.Add($"full armour mixed shot: planned {injury:0.###}, committed once on the applied injury (head 100->92.5, body 150->143.5)");
                 // Invulnerable: the injury is not applied, nothing is worn and nothing is heard.
                 store.TryReplace(key,store.Get(key),ArmorState(2));health.IsInvulnerable=true;f.Audio.Played.Clear();f.Time.m_gameTime+=1;
                 Deliver(GunShot(e.Creature.ComponentBody,shooter,ShotOf(("Head",5),("Body",5))));health.IsInvulnerable=false;
@@ -1183,10 +1183,10 @@ static class TacticalEnemyRegression {
                 const string bare="Audio/ScCsgoKnives/Hits/headshot_noarmor",helmet="Audio/ScCsgoKnives/Hits/helmet_dink",kevlar="Audio/ScCsgoKnives/Hits/kevlar";
                 var s1=Sounds(null,("Head",5));var s2=Sounds(null,("Body",5));Check(s1.SequenceEqual([helmet])&&s2.SequenceEqual([kevlar]),"full armour: head "+string.Join(",",s1)+" body "+string.Join(",",s2));
                 var s3=Sounds("1|1,150,150|0,0,0",("Head",5));Check(s3.SequenceEqual([bare])&&Enc(store.Get(key))=="1|1,150,150|0,0,0","half armour head shot: "+string.Join(",",s3));
-                var s4=Sounds("1|1,150,150|1,0,100",("Head",5));var s5=Sounds(null,("Body",5));Check(s4.SequenceEqual([bare])&&s5.SequenceEqual([kevlar])&&Enc(store.Get(key))=="1|1,148,150,500|1,0,100","used-up head protection: head "+string.Join(",",s4)+" body "+string.Join(",",s5)+" "+Enc(store.Get(key)));
-                var s6=Sounds("1|1,0,150|1,100,100",("Body",5));var s7=Sounds(null,("Head",5));Check(s6.Count==0&&s7.SequenceEqual([helmet])&&Enc(store.Get(key)).EndsWith("|1,97,100"),"used-up body protection with head left: body "+string.Join(",",s6)+" head "+string.Join(",",s7)+" "+Enc(store.Get(key)));
+                var s4=Sounds("1|1,150,150|1,0,100",("Head",5));var s5=Sounds(null,("Body",5));Check(s4.SequenceEqual([bare])&&s5.SequenceEqual([kevlar])&&Enc(store.Get(key))=="1|1,147,150,250|1,0,100","used-up head protection: head "+string.Join(",",s4)+" body "+string.Join(",",s5)+" "+Enc(store.Get(key)));
+                var s6=Sounds("1|1,0,150|1,100,100",("Body",5));var s7=Sounds(null,("Head",5));Check(s6.Count==0&&s7.SequenceEqual([helmet])&&Enc(store.Get(key)).EndsWith("|1,97,100,750"),"used-up body protection with head left: body "+string.Join(",",s6)+" head "+string.Join(",",s7)+" "+Enc(store.Get(key)));
                 var s8=Sounds("1|1,150,150|1,100,100",("Leg",5));Check(s8.Count==0&&Enc(store.Get(key))=="1|1,150,150|1,100,100","a leg shot wore protection or sounded");
-                var shotgun=Sounds(null,("Head",2),("Body",2),("Body",2),("Arm",2),("Leg",2));Check(shotgun.Count==1&&shotgun[0]==helmet&&Enc(store.Get(key))=="1|1,147,150|1,99,100,200","a mixed shotgun shot: "+string.Join(",",shotgun)+" "+Enc(store.Get(key)));
+                var shotgun=Sounds(null,("Head",2),("Body",2),("Body",2),("Arm",2),("Leg",2));Check(shotgun.Count==1&&shotgun[0]==helmet&&Enc(store.Get(key))=="1|1,147,150,900|1,99,100,500","a mixed shotgun shot: "+string.Join(",",shotgun)+" "+Enc(store.Get(key)));
                 // A last sliver: this shot absorbs what is left (dink), the next one finds none (bare head).
                 var sliver=Sounds("1|1,150,150|1,1,100,700",("Head",5));var after=Sounds(null,("Head",5));
                 Check(sliver.SequenceEqual([helmet])&&after.SequenceEqual([bare])&&Enc(store.Get(key)).EndsWith("|1,0,100"),"the last sliver: "+string.Join(",",sliver)+" then "+string.Join(",",after)+" "+Enc(store.Get(key)));
@@ -1194,7 +1194,7 @@ static class TacticalEnemyRegression {
                 Check(f.Audio.Played.All(x=>!x.Name.Contains("/Hits/"))&&Enc(store.Get(key))=="1|1,150,150|1,100,100","a blocked shot wore protection or sounded");
                 var old=Enemy(f.P,3,77);var oh=(ComponentHealth)old.Creature.ComponentHealth;oh.AttackResilience=100;oh.AttackResilienceFactor=1;
                 float plain=GunShot(old.Creature.ComponentBody,shooter,ShotOf(("Head",10),("Body",10))).CalculateInjuryAmount();Check(Math.Abs(plain-.2f)<1e-4f&&Config(store.Get((string)old.Enemy.ArmorKey))==0,"an enemy without an entry was protected: "+plain);
-                parts.Add("sounds: full head dink / body kevlar; half head bare; used-up head bare (body kevlar, exact wear 147.5); used-up body silent (head dink); legs none; shotgun one dink at 98.8 head; the last sliver dinks once, then bare; blocked, invulnerable and old enemy nothing");
+                parts.Add("sounds: full head dink / body kevlar; half head bare; used-up head bare (body kevlar, exact wear 146.75); used-up body silent (head dink); legs none; shotgun one dink at 98.5 head; the last sliver dinks once, then bare; blocked, invulnerable and old enemy nothing");
                 // A player: CS protection first, then the native clothing pass exactly once on what is left (any mod's clothing).
                 if(ClothingSlot.ClothingSlotsByInt.Count<4){ClothingSlot.ClothingSlots.Clear();ClothingSlot.ClothingSlotsByInt.Clear();foreach(var n in new[]{"Head","Torso","Legs","Feet"})ClothingSlot.AddClothingSlot(n);}
                 const int ClothIndex=723;BlocksManager.Blocks[ClothIndex]=new Cloth{BlockIndex=ClothIndex};
@@ -1206,14 +1206,14 @@ static class TacticalEnemyRegression {
                 var who=Blank<ComponentPlayer>();who.PlayerData=Blank<PlayerData>();E(f.P,body,ph,pc,clothing,who);
                 Check((bool)store.TryCreate("player-0",ArmorState(2)),"fixture player armour");
                 Cloth.Calls=0;var ps=GunShot(body,shooter,ShotOf(("Head",10),("Body",10),("Leg",10)));float pi=ps.CalculateInjuryAmount();Deliver(ps);
-                Check(Cloth.Calls==1&&Math.Abs(pi-.152f)<1e-4f&&Math.Abs(ph.Health-(1-.152f))<1e-4f&&Enc(store.Get("player-0"))=="1|1,145,150|1,94,100",$"player: CS 30 -> 19 then clothing x0.8 once = 0.152: injury {pi}, health {ph.Health}, clothing asked {Cloth.Calls} time(s), values {Enc(store.Get("player-0"))}");
+                Check(Cloth.Calls==1&&Math.Abs(pi-.128f)<1e-4f&&Math.Abs(ph.Health-(1-.128f))<1e-4f&&Enc(store.Get("player-0"))=="1|1,144,150,500|1,93,100,500",$"player: CS 30 -> 16 then clothing x0.8 once = 0.128: injury {pi}, health {ph.Health}, clothing asked {Cloth.Calls} time(s), values {Enc(store.Get("player-0"))}");
                 var factors=Blank<ComponentFactors>();factors.m_entity=body.Entity;body.Entity.m_components.Add(factors);var rf2=typeof(ComponentFactors).GetProperty("ResilienceFactor");var factorParts=new List<string>();
                 foreach(float factor in new[]{.8f,1.25f,2f}){rf2.SetValue(factors,factor);store.TryReplace("player-0",store.Get("player-0"),ArmorState(2));Cloth.Calls=0;
-                    float fi=GunShot(body,shooter,ShotOf(("Head",10),("Body",10),("Leg",10))).CalculateInjuryAmount();Check(Math.Abs(fi-.152f/factor)<1e-4f&&Cloth.Calls==1,$"resilience factor {factor}: injury {fi} instead of {.152f/factor}");factorParts.Add($"{factor}:{fi:0.####}");}
+                    float fi=GunShot(body,shooter,ShotOf(("Head",10),("Body",10),("Leg",10))).CalculateInjuryAmount();Check(Math.Abs(fi-.128f/factor)<1e-4f&&Cloth.Calls==1,$"resilience factor {factor}: injury {fi} instead of {.128f/factor}");factorParts.Add($"{factor}:{fi:0.####}");}
                 body.Entity.m_components.Remove(factors);store.TryReplace("player-0",store.Get("player-0"),ArmorState(2));
                 f.Info.WorldSettings.GameMode=GameMode.Creative;ph.Health=1;Deliver(GunShot(body,shooter,ShotOf(("Head",10))));f.Info.WorldSettings.GameMode=GameMode.Survival;
                 Check(Enc(store.Get("player-0"))=="1|1,150,150|1,100,100","a creative player's protection was worn");
-                parts.Add($"player with clothing: CS first (30 -> 19), clothing once (x0.8) = {pi:0.###}, committed on the applied injury; resilience factor once ({string.Join(" ",factorParts)}); creative wears nothing");
+                parts.Add($"player with clothing: CS first (30 -> 16), clothing once (x0.8) = {pi:0.###}, committed on the applied injury; resilience factor once ({string.Join(" ",factorParts)}); creative wears nothing");
                 return string.Join("; ",parts);
             });
             // feedback-1120-160 #2 (player: "尸鬼的全套灵魂盔甲也免疫CS武器的伤害，站着给匪打都没事"): the engine's own clothing
@@ -1264,10 +1264,10 @@ static class TacticalEnemyRegression {
                 // Exact wear: 400 hits of 1 (absorbing 0.25 each) wear the same 100 as one big hit.
                 store.TryReplace(key,store.Get(key),ArmorState(2));for(int i=0;i<400;i++)Hit(new MeleeAttackment(target,bear,target.Position,-Vector3.UnitZ,1));
                 Check(Enc(store.Get(key))=="1|1,50,150|1,100,100","400 small melee hits must wear exactly 100: "+Enc(store.Get(key)));
-                // A projectile without trusted geometry: body 40%.
+                // A projectile without trusted geometry: body 55% (2026-12-05; 40% before).
                 store.TryReplace(key,store.Get(key),ArmorState(2));float arrow=Hit(new ProjectileAttackment(target,bear,target.Position+Vector3.UnitY,-Vector3.UnitZ,10,null));
-                Check(Math.Abs(arrow-.06f)<1e-4f&&Enc(store.Get(key))=="1|1,146,150|1,100,100",$"projectile 10 on the body: injury {arrow}, values {Enc(store.Get(key))}");
-                // A projectile whose hit geometry says head: 50% of the head protection, the dink.
+                Check(Math.Abs(arrow-.045f)<1e-4f&&Enc(store.Get(key))=="1|1,145,150,500|1,100,100",$"projectile 10 on the body: injury {arrow}, values {Enc(store.Get(key))}");
+                // A projectile whose hit geometry says head: 65% of the head protection (2026-12-05; 50% before), the dink.
                 var seam=C("ScGunHitTest").GetField("PoseProvider");var previous=seam.GetValue(null);
                 var headBox=Activator.CreateInstance(C("ScPartBox"),[new BoundingBox(new Vector3(-.3f,1.4f,-.3f),new Vector3(.3f,1.9f,.3f)),Matrix.CreateTranslation(target.Position),true,Enum.Parse(C("ScHitPart"),"Head")]);
                 var bodyBox=Activator.CreateInstance(C("ScPartBox"),[new BoundingBox(new Vector3(-.3f,0,-.3f),new Vector3(.3f,1.4f,.3f)),Matrix.CreateTranslation(target.Position),false,Enum.Parse(C("ScHitPart"),"Body")]);
@@ -1277,14 +1277,14 @@ static class TacticalEnemyRegression {
                 try{
                     store.TryReplace(key,store.Get(key),ArmorState(2));f.Audio.Played.Clear();
                     float head=Hit(new ProjectileAttackment(target,bear,target.Position+new Vector3(0,1.7f,.3f),-Vector3.UnitZ,10,null));
-                    Check(Math.Abs(head-.05f)<1e-4f&&Enc(store.Get(key))=="1|1,150,150|1,95,100"&&f.Audio.Played.Count(x=>x.Name=="Audio/ScCsgoKnives/Hits/helmet_dink")==1,$"projectile 10 on the head: injury {head}, values {Enc(store.Get(key))}, sounds {string.Join(",",f.Audio.Played.Select(x=>x.Name))}");
+                    Check(Math.Abs(head-.035f)<1e-4f&&Enc(store.Get(key))=="1|1,150,150|1,94,100,500"&&f.Audio.Played.Count(x=>x.Name=="Audio/ScCsgoKnives/Hits/helmet_dink")==1,$"projectile 10 on the head: injury {head}, values {Enc(store.Get(key))}, sounds {string.Join(",",f.Audio.Played.Select(x=>x.Name))}");
                 }finally{seam.SetValue(null,previous);}
                 // Melee never gives a CS sound; unknown channels (a plain Attackment, fire, falls) are untouched.
                 store.TryReplace(key,store.Get(key),ArmorState(2));f.Audio.Played.Clear();Hit(new MeleeAttackment(target,bear,target.Position,-Vector3.UnitZ,8));
                 Check(f.Audio.Played.All(x=>!x.Name.Contains("/Hits/")),"a melee hit played CS hit feedback");
                 store.TryReplace(key,store.Get(key),ArmorState(2));health.Health=1;health.Injure(.3f,null,false,"fall");Check(Enc(store.Get(key))=="1|1,150,150|1,100,100"&&Math.Abs(health.Health-.7f)<1e-5f,"a direct injury used protection");
                 var plainAttack=new Attackment(target,bear,target.Position,-Vector3.UnitZ,10);Check(Math.Abs(Hit(plainAttack)-.1f)<1e-4f&&Enc(store.Get(key))=="1|1,150,150|1,100,100","an unclassified attack used protection");
-                parts.Add($"melee 20 -> {melee:0.###} (body 25%); 400 x melee 1 wore exactly 100; projectile body 40% ({arrow:0.###}), head 50% with dink ({0.05:0.###}); falls, direct injuries and unclassified attacks untouched");
+                parts.Add($"melee 20 -> {melee:0.###} (body 25%); 400 x melee 1 wore exactly 100; projectile body 55% ({arrow:0.###}), head 65% with dink ({0.035:0.###}); falls, direct injuries and unclassified attacks untouched");
                 return string.Join("; ",parts);
             });
             TestD("enemy-armor-drawn-once-three-configurations-kept-through-sleep-save-and-death",()=>{
@@ -1362,7 +1362,8 @@ static class TacticalEnemyRegression {
                 var shoot=T("ComponentTacticalEnemy").GetMethod("Shoot",Fields);var losses=new List<float>();
                 for(int i=0;i<200;i++){health.Health=1;frame.SetValue(null,Time.FrameIndex+1);Set(model,"m_eyePosition",(Vector3?)new Vector3(0,60.9f,0));shoot.Invoke((object)e.Enemy,null);if(1-health.Health>1e-6f)losses.Add(1-health.Health);}
                 var kinds=losses.Select(l=>MathF.Round(l*10000)/10000).Distinct().OrderBy(l=>l).ToArray();
-                Check(kinds.Contains(.022f)&&kinds.Contains(.0275f)&&kinds.All(k=>k is .022f or .0275f),"hostile AK hits on a player are not 2.2 body / 2.75 head: "+string.Join(",",kinds));
+                float sc=(float)C("ScFactions").GetField("EnemyToPlayerScale").GetValue(null);bool Near(float k,float v)=>Math.Abs(k-v)<1.5e-4f;
+                Check(kinds.Any(k=>Near(k,.022f*sc))&&kinds.Any(k=>Near(k,.0275f*sc))&&kinds.All(k=>Near(k,.022f*sc)||Near(k,.0275f*sc)),$"hostile AK hits on a player are not 2.2 body / 2.75 head x {sc}: "+string.Join(",",kinds));
                 return $"stand {string.Join(",",stand)}; crouched {string.Join(",",crouched)}; AK losses {string.Join(",",kinds)} over {losses.Count} hits";
             });
             Test("hostile-grenade-unlimited-count-fuse-smoke-visibility-and-player-damage-filter",()=>{

@@ -13,16 +13,18 @@ public enum ScArmorChannel { Bullet, Melee, Projectile }
 /// <summary>What CS body protection does (first experimental numbers, not CS2's exact rule): the share of an attack's
 /// power it absorbs on the covered region, by channel, and the absorption budget of a new protection (attack-power
 /// units, not health). Head protection covers the head; body protection the torso and the arms; nothing covers the legs.
-/// CS bullets: head 60%, body 50%. Ordinary melee: body 25% (a melee hit has no trusted region, so it never uses or
-/// wears the head protection). Other projectiles: head 50% when the hit geometry says head, else body 40%.</summary>
+/// CS bullets: head 75%, body 65%. Ordinary melee: body 25% (a melee hit has no trusted region, so it never uses or
+/// wears the head protection). Other projectiles and explosions: head 65% when the hit geometry says head, else body 55%.
+/// 2026-12-05 (players: armour does too little against the squads; the user's choice): bullets 50/60 -> 65/75 and other
+/// projectiles 40/50 -> 55/65; melee and the budgets unchanged.</summary>
 public static class ScArmorRules {
     public const int Vest = 0, Helmet = 1;
     public static float Reduction(int kind) => ReductionFor(kind, ScArmorChannel.Bullet);
     // Distinct names, not overloads: regressions resolve Reduction/Absorb with GetMethod(name).
     public static float ReductionFor(int kind, ScArmorChannel channel) => channel switch {
         ScArmorChannel.Melee => kind == Helmet ? .35f : .25f,
-        ScArmorChannel.Projectile => kind == Helmet ? .5f : .4f,
-        _ => kind == Helmet ? .6f : .5f
+        ScArmorChannel.Projectile => kind == Helmet ? .65f : .55f,
+        _ => kind == Helmet ? .75f : .65f
     };
     public static int Budget(int kind) => kind == Helmet ? 100 : 150;
     public static bool Covers(int kind, ScHitPart part) => kind == Helmet ? part == ScHitPart.Head : part is ScHitPart.Body or ScHitPart.Arm or ScHitPart.Neck or ScHitPart.Stomach;

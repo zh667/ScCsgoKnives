@@ -4,7 +4,7 @@ namespace Game;
 
 public sealed class SubsystemScWeaponWorkbench : SubsystemBlockBehavior {
     // Both game modes expose the same operations. Creative only changes their costs, not availability.
-    internal static object[] MainMenuItems() => [RepairMenu.Instance, SkinMenu.Instance, CounterMenu.Instance, OwnedAttributesMenu.Instance, AttributesMenu.Instance, .. ScWorkbenchExtension.Actions, .. ScComponentCrafting.All, .. ScWeaponCrafting.All, .. ScWorkbenchExtension.All];
+    internal static object[] MainMenuItems() => [RepairMenu.Instance, SkinMenu.Instance, CounterMenu.Instance, OwnedAttributesMenu.Instance, AttributesMenu.Instance, .. ScWorkbenchExtension.Actions, .. ScComponentCrafting.All, .. ScWeaponCrafting.WorkbenchOrder, .. ScWorkbenchExtension.All];
     // A HUD toast is behind the workshop cover. Keep refusals visible until acknowledged.
     internal static Dialog NoticeDialog(string title, string detail, Action back) =>
         new ScWorkbenchConfirmDialog(title, detail, "返回", null, _ => back());

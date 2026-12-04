@@ -234,7 +234,10 @@ public class ScCsgoKnivesModLoader : ModLoader {
         chase.Project.FindSubsystem<SubsystemScGrenades>()?.ApplyChaseOcclusion(chase);
 
     public override void InventorySlotWidgetMeasureOverride(InventorySlotWidget widget, Vector2 available) => ScInventoryWear.Update(widget);
-    public override void OnProjectLoaded(GameEntitySystem.Project project){SubsystemScChicken.RegisterSpawn(project);ScMemoryReport.Log("world");}
+    public override void OnProjectLoaded(GameEntitySystem.Project project){SubsystemScChicken.RegisterSpawn(project);
+        // 2026-12-04: the case rewards are resolved against this world's block numbers (see CaseRegistry.EnsureLoaded).
+        try{CaseRegistry.Reload();}catch(Exception e){Log.Error("[ScCsgoBox] case rewards for this world failed: "+e);}
+        ScMemoryReport.Log("world");}
     public override void OnCreatureDied(ComponentHealth health,Injury injury,ref int experienceOrbDrop,ref bool calculateInKill){
         health.Entity.FindComponent<ComponentScChicken>()?.Died(injury);
         CaseAcquisition.CreatureDied(health,injury);
