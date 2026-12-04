@@ -76,6 +76,11 @@ def grenade_near(distance):
     """A real enemy HE grenade at rest <distance> blocks from the player; returns when it has gone off."""
     return MAIN + ('var g = project.FindSubsystem<Game.SubsystemScGrenades>(true); var p = pl.ComponentBody.Position; pl.ComponentHealth.Health = 1f; '
                    f'bool ok = g.TryThrowHostile(0, p + new Engine.Vector3({distance}f, 0.3f, 0), Engine.Vector3.Zero); return ok.ToString();')
+# A flat open granite floor around the player: a grenade lies where it is put and nothing hides the player (terrain of a
+# random new world otherwise rolls it away or blocks the blast).
+FLAT = MAIN + ('var t = project.FindSubsystem<Game.SubsystemTerrain>(true); var p = pl.ComponentBody.Position; int x0 = (int)System.MathF.Floor(p.X), y0 = (int)System.MathF.Floor(p.Y), z0 = (int)System.MathF.Floor(p.Z); '
+        'int stone = Game.BlocksManager.GetBlockIndex("GraniteBlock", true); for (int dx = -5; dx <= 12; dx++) for (int dz = -5; dz <= 5; dz++) { t.ChangeCell(x0 + dx, y0 - 1, z0 + dz, stone); for (int dy = 0; dy <= 5; dy++) t.ChangeCell(x0 + dx, y0 + dy, z0 + dz, 0); } '
+        'pl.ComponentBody.Position = new Engine.Vector3(x0 + .5f, y0, z0 + .5f); return "flat";')
 WEAR = MAIN + ('var cl = pl.Entity.FindComponent<Game.ComponentClothing>(true); var slots = new[] { Game.ClothingSlot.Head, Game.ClothingSlot.Torso, Game.ClothingSlot.Legs, Game.ClothingSlot.Feet }; '
                'int dmg = slots.SelectMany(s => cl.GetClothes(s)).Sum(v => Game.BlocksManager.Blocks[Game.Terrain.ExtractContents(v)].GetDamage(v)); '
                'int pieces = slots.Sum(s => cl.GetClothes(s).Count); return System.FormattableString.Invariant($"health {pl.ComponentHealth.Health:0.0000} wear {dmg} pieces {pieces}");')
@@ -111,6 +116,7 @@ def main(label, packages, power="2.2"):
                 F(outfit(OUTFITS[name], "None")); time.sleep(.3)
                 r = F(until_broken(owner, pw), 300); R["rows"].append({"level": 21, "outfit": name, "until": gun, "power": pw, "result": r})
                 print(f"Lv21 {name} {gun} ({pw}) until broken :: {r}", flush=True)
+        F(FLAT); time.sleep(1)
         for name in ("diamond", "none-7"):
             items, dist = (OUTFITS["diamond"], 3) if name == "diamond" else ([], 7)
             res = []
