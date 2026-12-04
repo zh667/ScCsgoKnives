@@ -54,8 +54,9 @@ OFFICIAL_RELEASES = [
     ("1.5.2", {"全量": "f5793b6c072a2055a0cd62e6297d3104d4abcb63b8df84a66086d3cf304e682d", "轻量": "faed8239911b435d5cb589e1bc202f2685d8fdaa3da78ccccb11fd2acaa238b8"}),
     # 1.5.3 (release-20261108, stage r153a, delivered 2026-11-08: the 1.9.5.1_MP adaptation)
     ("1.5.3", {"全量": "9c1724c8718e25088856541e7349e3b6fe6629c6e6295d79eaabc52a819cf990", "轻量": "43cb5637ca56ff5716cb1403550d0901426499cf4f0eec47266d83ceb7a225eb"}),
-    # 1.6.0 (release-20261120, stage r160d, delivered 2026-11-20: Neorxna recipes and loading, unbreakable clothing, recoil setting)
-    ("1.6.0", {"全量": "4b21959426a6e97de93f89c302814c4feb3e7179de6abaec7a88bbe635c82fd7", "轻量": "f3876cc06c08cc766edba5b1d3619ecd96d86baa4dbc9a7268cb8e8999f083c4"}),
+    # 1.6.0 as delivered on 2026-11-27 (stage r170t, main d37a4ac; output/). The internal 1.6.0 of 2026-11-20 (stage r160d,
+    # 4b219594 / f3876cc0, never published) moved to output/history-1.6.0-internal-20261120/; r170t passed switching-160 against it.
+    ("1.6.0", {"全量": "b44da41f36b6829cd433eb5cf24b0fe0ae5b544657d239a0e5c4dd4668ea6d00", "轻量": "4fd79f65c06107bc101e664f81cfe130faf0719fe136e0c5d56f52042cb1e911"}),
 ]
 # The 1.5.0 family in output/ (release-20261021, stage r150p, main 13171aa: airdrop settings, ladders, HUD gap, cylinder
 # smoke, workbench ammunition tab, player suggestions). The 10-09 family it replaced (dm-settings: cea8f888 / 62361108 /
